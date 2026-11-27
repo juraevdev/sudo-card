@@ -14,7 +14,7 @@ class CardFront extends StatelessWidget {
     return CardSurface(
       isBack: false,
       children: [
-        const Positioned(left: 26, top: 26, child: BrandLogo(size: 28)),
+        const Positioned(left: 24, top: 24, child: BrandLogo(size: 34, color: Colors.white)),
         Positioned(
           right: 26,
           top: 29,

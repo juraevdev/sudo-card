@@ -1,4 +1,4 @@
-"""Generate a one-page PDF with UzNext e-card front + back for a student."""
+"""Generate a one-page PDF with MID e-card front + back for a student."""
 
 from __future__ import annotations
 
@@ -161,21 +161,11 @@ def _accent(c: canvas.Canvas, x: float, y: float, text: str, size: float = 10.5,
         cursor += c.stringWidth(ch, "Helvetica-Bold", size) + tracking * 0.35
 
 
-def _logo(c: canvas.Canvas, x: float, y: float, mark_h: float) -> None:
-    mark = _png(BRAND / "uznext_mark.png")
-    word = _png(BRAND / "uznext_wordmark.png")
-    mark_w = mark_h  # roughly square
-    word_h = mark_h * 0.5
-    word_w = word_h * 4.2
-    c.drawImage(mark, x, y, width=mark_w, height=mark_h, mask="auto")
-    c.drawImage(
-        word,
-        x + mark_w + mark_h * 0.3,
-        y + (mark_h - word_h) / 2,
-        width=word_w,
-        height=word_h,
-        mask="auto",
-    )
+def _logo(c: canvas.Canvas, x: float, y: float, logo_h: float) -> None:
+    logo = _png(BRAND / "mid_it_team.png")
+    # Full lockup is roughly 2.4:1 wide.
+    logo_w = logo_h * 2.4
+    c.drawImage(logo, x, y, width=logo_w, height=logo_h, mask="auto")
 
 
 def draw_front(c: canvas.Canvas, x: float, y: float) -> None:
@@ -212,7 +202,7 @@ def draw_back(c: canvas.Canvas, x: float, y: float) -> None:
     c.setFillColorRGB(*GREEN)
     c.rect(x + w / 2, y + h - 6, w / 2, 6, fill=1, stroke=0)
 
-    _logo(c, x + w - 26 - 110, y + h - 24 - 24, 24)
+    _logo(c, x + w - 26 - 58, y + h - 24 - 24, 24)
 
     # QR must match the opaque backend payload (UZN.<token>), never PII JSON.
     # Example: QR_PAYLOAD=UZN.xxxxx python tools/generate_card_pdf.py
@@ -247,7 +237,7 @@ def main() -> None:
 
     c.setFillColorRGB(0.15, 0.16, 0.18)
     c.setFont("Helvetica-Bold", 16)
-    c.drawCentredString(page_w / 2, page_h - 22 * mm, "UzNext E-Card")
+    c.drawCentredString(page_w / 2, page_h - 22 * mm, "MID E-Card")
     c.setFillColorRGB(0.35, 0.38, 0.42)
     c.setFont("Helvetica", 10)
     c.drawCentredString(page_w / 2, page_h - 28 * mm, CARD["fullName"])

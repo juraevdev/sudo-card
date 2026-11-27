@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 
 import '../services/ecard_api.dart';
 import '../services/session_store.dart';
+import '../widgets/brand_logo.dart';
 import '../widgets/card_style.dart';
 import 'card_screen.dart';
 
@@ -105,17 +106,8 @@ class _LoginScreenState extends State<LoginScreen> with SingleTickerProviderStat
                 mainAxisAlignment: MainAxisAlignment.center,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Text(
-                    'UzNext',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontSize: 34,
-                      fontWeight: FontWeight.w800,
-                      color: CardColors.greenDark,
-                      letterSpacing: -0.5,
-                    ),
-                  ),
-                  const SizedBox(height: 8),
+                  const Center(child: BrandLogo(size: 72)),
+                  const SizedBox(height: 14),
                   const Text(
                     'Access e-card',
                     textAlign: TextAlign.center,

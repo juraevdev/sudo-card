@@ -1,1 +1,1 @@
-"""UzNext E-Card access-control API."""
+"""MID E-Card access-control API."""

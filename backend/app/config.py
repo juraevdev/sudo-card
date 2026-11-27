@@ -5,7 +5,7 @@ from typing import Literal
 from pydantic import model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-DEV_SECRET_KEY = "dev-only-change-me-uznext-ecard"
+DEV_SECRET_KEY = "dev-only-change-me-mid-ecard"
 BASE_DIR = Path(__file__).resolve().parent.parent
 
 

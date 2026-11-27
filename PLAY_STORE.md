@@ -1,6 +1,6 @@
 # Play Marketga chiqarish
 
-Ikala ilova: **UzNext E-Card** (`uz.sudo.sudo_e_card`) va **UzNext Scanner** (`uz.sudo.sudo_scanner`).
+Ikala ilova: **MID E-Card** (`uz.sudo.sudo_e_card`) va **MID Scanner** (`uz.sudo.sudo_scanner`).
 
 ## 1. Backend (majburiy)
 
@@ -17,6 +17,8 @@ QR_TTL_SECONDS=30
 ```
 
 3. HTTPS orqali oching (Play release cleartext HTTP’ni bloklaydi).
+   Hozirgi API: `https://173-249-47-202.sslip.io`  
+   Privacy: `https://173-249-47-202.sslip.io/privacy/`
 4. Admin orqali tashkilot + `both`/`gate`/`enroll` skaner yarating. Skaner `apiKey` ni faqat bir marta ko‘rasiz — uni skaner qurilmasiga saqlang.
 
 ## 2. Imzo (upload keystore)
@@ -45,7 +47,7 @@ storeFile=../upload-keystore.jks
 ```bash
 cd D:\Cloude\projects\sudo_e-card
 flutter pub get
-flutter build appbundle --release --dart-define=API_BASE_URL=https://api.yourdomain.com
+flutter build appbundle --release --dart-define=API_BASE_URL=https://173-249-47-202.sslip.io
 ```
 
 ### Scanner (operator / turniket)
@@ -53,10 +55,11 @@ flutter build appbundle --release --dart-define=API_BASE_URL=https://api.yourdom
 ```bash
 cd D:\Cloude\projects\sudo-scanner\app
 flutter pub get
-flutter build appbundle --release --dart-define=API_URL=https://api.yourdomain.com --dart-define=API_KEY=<skaner-kaliti>
+flutter build appbundle --release --dart-define=API_URL=https://173-249-47-202.sslip.io --dart-define=API_KEY=<skaner-kaliti>
 ```
 
-AAB fayllar: `build/app/outputs/bundle/release/app-release.aab`
+AAB fayllar: `build/app/outputs/bundle/release/app-release.aab`  
+Tayyor paket: `output/play-console/` (AAB + listing + signing zaxira)
 
 ## 4. Play Console
 

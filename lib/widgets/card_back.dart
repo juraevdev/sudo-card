@@ -28,7 +28,7 @@ class CardBack extends StatelessWidget {
             ),
           ),
         ),
-        const Positioned(right: 26, top: 24, child: BrandLogo(size: 24)),
+        const Positioned(right: 24, top: 22, child: BrandLogo(size: 30, color: Colors.white)),
         Positioned(
           left: 24,
           top: 58,

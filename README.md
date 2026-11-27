@@ -1,4 +1,4 @@
-# UzNext E-Card
+# MID E-Card
 
 Universal access e-card: Flutter ilova + FastAPI backend. Universitet, kutubxona, IT park va boshqa markazlar uchun.
 

@@ -1,4 +1,4 @@
-# UzNext E-Card Access API
+# MID E-Card Access API
 
 Ko‘p tashkilotli kirish nazorati: yuz orqali enroll, qurilmaga faollashtirish, aylanuvchi QR.
 

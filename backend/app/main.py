@@ -42,7 +42,7 @@ async def lifespan(app: FastAPI):
 settings = get_settings()
 
 app = FastAPI(
-    title="UzNext E-Card Access API",
+    title="MID E-Card Access API",
     description=(
         "Multi-organization access control with face enrollment, "
         "device activation, and short-lived QR tokens."
@@ -68,4 +68,4 @@ app.include_router(enroll.router)
 
 @app.get("/health", response_model=HealthResponse)
 def health() -> HealthResponse:
-    return HealthResponse(status="ok", service="uznext-ecard")
+    return HealthResponse(status="ok", service="mid-ecard")
