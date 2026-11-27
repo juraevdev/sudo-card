@@ -12,6 +12,7 @@ StudentCard _sampleCard() => StudentCard(
       studentId: 'SA-104237',
       cardId: 'UZN-2026-0142',
       organization: 'JizPi IT PARK',
+      holderType: 'student',
       access: 'STUDENT',
       issueDate: DateTime(2026, 10, 5),
       validUntil: DateTime(2027, 10, 5),

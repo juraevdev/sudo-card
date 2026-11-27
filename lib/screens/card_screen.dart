@@ -1,9 +1,11 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../data/student_card.dart';
+import '../services/ecard_api.dart';
 import '../services/session_store.dart';
 import '../widgets/card_back.dart';
 import '../widgets/card_front.dart';
@@ -12,20 +14,83 @@ import '../widgets/flip_card.dart';
 import 'login_screen.dart';
 
 class CardScreen extends StatefulWidget {
-  const CardScreen({super.key, required this.card, this.store});
+  const CardScreen({super.key, required this.card, this.store, this.api});
 
   final StudentCard card;
   final SessionStore? store;
+  final EcardApi? api;
 
   @override
   State<CardScreen> createState() => _CardScreenState();
 }
 
-class _CardScreenState extends State<CardScreen> {
+class _CardScreenState extends State<CardScreen> with WidgetsBindingObserver {
+  late StudentCard _card = widget.card;
   bool _showingBack = false;
+  Timer? _qrTimer;
+  late final SessionStore _store = widget.store ?? SessionStore();
+  late final EcardApi _api = widget.api ?? EcardApi();
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _enableSecure();
+    _scheduleQrRefresh();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _qrTimer?.cancel();
+    _disableSecure();
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      _refreshQr();
+      _scheduleQrRefresh();
+    }
+  }
+
+  void _enableSecure() {
+    // Block screenshots / recent-apps previews on Android.
+    SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+    const MethodChannel('sudo_e_card/secure').invokeMethod<void>('enable').catchError((_) {});
+  }
+
+  void _disableSecure() {
+    const MethodChannel('sudo_e_card/secure').invokeMethod<void>('disable').catchError((_) {});
+  }
+
+  void _scheduleQrRefresh() {
+    _qrTimer?.cancel();
+    final ttl = math.max(8, _card.qrTtlSeconds - 5);
+    _qrTimer = Timer.periodic(Duration(seconds: ttl), (_) => _refreshQr());
+  }
+
+  Future<void> _refreshQr() async {
+    if (_card.revoked) return;
+    try {
+      final token = await _store.readToken();
+      if (token == null) return;
+      final payload = await _api.refreshQr(token);
+      if (!mounted) return;
+      setState(() => _card = _card.copyWith(qrPayload: payload));
+    } on ApiException catch (e) {
+      if (e.statusCode == 401 && mounted) {
+        await _logout();
+      }
+    } catch (_) {
+      // Keep showing the last QR until the next tick.
+    }
+  }
 
   Future<void> _logout() async {
-    await (widget.store ?? SessionStore()).clear();
+    _qrTimer?.cancel();
+    await _store.clear();
     if (!mounted) return;
     Navigator.of(context).pushReplacement(
       MaterialPageRoute(builder: (_) => const LoginScreen()),
@@ -34,7 +99,7 @@ class _CardScreenState extends State<CardScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final card = widget.card;
+    final card = _card;
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.dark.copyWith(statusBarColor: Colors.transparent),
       child: Scaffold(

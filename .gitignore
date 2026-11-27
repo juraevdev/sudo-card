@@ -40,7 +40,11 @@ migrate_working_dir/
 backend/.venv/
 backend/**/__pycache__/
 backend/*.db
+backend/*.db-shm
+backend/*.db-wal
 backend/.env
+backend/models/*.onnx
+backend/models/*.part
 
 # Symbolication related
 app.*.symbols
@@ -52,6 +56,9 @@ app.*.map.json
 /android/app/debug
 /android/app/profile
 /android/app/release
+/android/key.properties
+*.jks
+*.keystore
 
 # Widget Preview related
 .widget_preview/

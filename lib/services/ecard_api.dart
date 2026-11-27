@@ -15,6 +15,13 @@ class ApiException implements Exception {
   String toString() => message;
 }
 
+class ActivateResult {
+  const ActivateResult({required this.accessToken, required this.card});
+
+  final String accessToken;
+  final StudentCard card;
+}
+
 class EcardApi {
   EcardApi({http.Client? client, String? baseUrl})
       : _client = client ?? http.Client(),
@@ -45,6 +52,33 @@ class EcardApi {
     return body['accessToken'] as String;
   }
 
+  Future<ActivateResult> activate({
+    required String code,
+    String deviceName = 'Phone',
+    String platform = 'android',
+  }) async {
+    final res = await _client.post(
+      Uri.parse('$_baseUrl/auth/activate'),
+      headers: {'Content-Type': 'application/json'},
+      body: jsonEncode({
+        'code': code.trim().toUpperCase(),
+        'deviceName': deviceName,
+        'platform': platform,
+      }),
+    );
+    final body = _decode(res);
+    if (res.statusCode != 200) {
+      throw ApiException(
+        body['detail']?.toString() ?? 'Activation failed',
+        statusCode: res.statusCode,
+      );
+    }
+    return ActivateResult(
+      accessToken: body['accessToken'] as String,
+      card: StudentCard.fromJson(body['card'] as Map<String, dynamic>),
+    );
+  }
+
   Future<StudentCard> fetchMyCard(String accessToken) async {
     final res = await _client.get(
       Uri.parse('$_baseUrl/card/me'),
@@ -58,6 +92,21 @@ class EcardApi {
       );
     }
     return StudentCard.fromJson(body);
+  }
+
+  Future<String> refreshQr(String accessToken) async {
+    final res = await _client.get(
+      Uri.parse('$_baseUrl/card/me/qr'),
+      headers: {'Authorization': 'Bearer $accessToken'},
+    );
+    final body = _decode(res);
+    if (res.statusCode != 200) {
+      throw ApiException(
+        body['detail']?.toString() ?? 'Could not refresh QR',
+        statusCode: res.statusCode,
+      );
+    }
+    return body['qrPayload'] as String;
   }
 
   Map<String, dynamic> _decode(http.Response res) {

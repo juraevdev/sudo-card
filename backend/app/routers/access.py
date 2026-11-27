@@ -1,87 +1,108 @@
 from __future__ import annotations
 
-from datetime import date
-
-from fastapi import APIRouter, Depends
-from sqlalchemy.orm import Session, joinedload
+from fastapi import APIRouter, Depends, HTTPException, Response, status
+from sqlalchemy import select
+from sqlalchemy.orm import Session
 
 from ..database import get_db
-from ..deps import require_scanner_key
-from ..models import AccessCard, AccessLog
+from ..deps import require_scanner
+from ..models import CARD_REVOKED, AccessEvent, Card, FaceTemplate, Scanner
 from ..schemas import VerifyRequest, VerifyResponse
 from ..security import parse_qr_payload
+from ..services import today
 
 router = APIRouter(prefix="/access", tags=["access"])
 
 
-@router.post("/verify", response_model=VerifyResponse, dependencies=[Depends(require_scanner_key)])
-def verify_access(body: VerifyRequest, db: Session = Depends(get_db)) -> VerifyResponse:
+@router.get("/persons/{person_id}/photo")
+def gate_photo(
+    person_id: int,
+    scanner: Scanner = Depends(require_scanner("gate")),
+    db: Session = Depends(get_db),
+):
+    face = db.scalar(select(FaceTemplate).where(FaceTemplate.person_id == person_id))
+    if face is None or not face.photo:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Rasm topilmadi")
+    return Response(face.photo, media_type="image/jpeg", headers={"Cache-Control": "private, max-age=60"})
+
+
+@router.post("/verify", response_model=VerifyResponse)
+def verify_access(
+    body: VerifyRequest,
+    scanner: Scanner = Depends(require_scanner("gate")),
+    db: Session = Depends(get_db),
+) -> VerifyResponse:
     token = parse_qr_payload(body.token)
     if not token:
-        return _deny(db, None, None, "invalid_payload", body.gate, "Could not parse QR payload")
+        return _deny(db, scanner, None, None, "invalid_payload", "Could not parse QR payload")
 
-    card = (
-        db.query(AccessCard)
-        .options(joinedload(AccessCard.student))
-        .filter(AccessCard.qr_token == token)
-        .first()
-    )
+    card = db.scalar(select(Card).where(Card.qr_token == token))
     if card is None:
-        return _deny(db, None, token, "unknown_card", body.gate)
+        return _deny(db, scanner, None, token, "unknown_card")
 
-    student = card.student
-    if card.revoked:
-        return _deny(db, card.card_id, token, "revoked", body.gate, card.revoked_reason)
+    membership = card.membership
+    # Don't reveal anything about another organization's card.
+    if membership.organization_id != scanner.organization_id:
+        return _deny(db, scanner, None, token, "wrong_organization", f"card_id={card.id}")
+    if card.status == CARD_REVOKED:
+        return _deny(db, scanner, card, token, "revoked", card.revoked_reason)
+    if not membership.is_active:
+        return _deny(db, scanner, card, token, "membership_inactive")
+    if not membership.person.is_active:
+        return _deny(db, scanner, card, token, "person_inactive")
 
-    if not student.is_active:
-        return _deny(db, card.card_id, token, "student_inactive", body.gate)
+    now = today()
+    if now < card.issue_date:
+        return _deny(db, scanner, card, token, "not_yet_valid")
+    if now > card.valid_until:
+        return _deny(db, scanner, card, token, "expired")
 
-    today = date.today()
-    if today < card.issue_date:
-        return _deny(db, card.card_id, token, "not_yet_valid", body.gate)
-
-    if today > card.valid_until:
-        return _deny(db, card.card_id, token, "expired", body.gate)
-
-    _log(db, card.card_id, token, True, "ok", body.gate)
+    _log(db, scanner, card, token, True, "ok")
+    person = membership.person
     return VerifyResponse(
         allowed=True,
         reason="ok",
-        card_id=card.card_id,
-        student_id=student.student_id,
-        full_name=student.full_name,
+        card_id=card.card_number,
+        student_id=membership.member_code,
+        full_name=person.full_name,
+        holder_type=membership.holder_type,
         access=card.access_level,
+        photo_url=f"/access/persons/{person.id}/photo" if person.face else None,
     )
 
 
 def _deny(
     db: Session,
-    card_id: str | None,
+    scanner: Scanner,
+    card: Card | None,
     token: str | None,
     reason: str,
-    gate: str | None,
     detail: str | None = None,
 ) -> VerifyResponse:
-    _log(db, card_id, token, False, reason, gate, detail)
-    return VerifyResponse(allowed=False, reason=reason, card_id=card_id)
+    _log(db, scanner, card, token, False, reason, detail)
+    return VerifyResponse(allowed=False, reason=reason, card_id=card.card_number if card else None)
 
 
 def _log(
     db: Session,
-    card_id: str | None,
+    scanner: Scanner,
+    card: Card | None,
     token: str | None,
     allowed: bool,
     reason: str,
-    gate: str | None,
     detail: str | None = None,
 ) -> None:
     db.add(
-        AccessLog(
-            card_id=card_id,
-            qr_token_prefix=(token[:8] if token else None),
+        AccessEvent(
+            organization_id=scanner.organization_id,
+            scanner_id=scanner.id,
+            location_id=scanner.location_id,
+            card_id=card.id if card else None,
+            person_id=card.membership.person_id if card else None,
+            method="qr",
             allowed=allowed,
             reason=reason,
-            gate=gate,
+            token_prefix=token[:8] if token else None,
             detail=detail,
         )
     )

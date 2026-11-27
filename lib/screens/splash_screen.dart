@@ -37,11 +37,20 @@ class _SplashScreenState extends State<SplashScreen> {
     try {
       final card = await api.fetchMyCard(token);
       if (!mounted) return;
-      _go(CardScreen(card: card, store: store));
-    } catch (_) {
-      await store.clear();
+      _go(CardScreen(card: card, store: store, api: api));
+    } on ApiException catch (e) {
+      if (e.statusCode == 401) {
+        await store.clear();
+        if (!mounted) return;
+        _go(const LoginScreen());
+        return;
+      }
+      // Network / server errors: keep the session and retry from login UI.
       if (!mounted) return;
-      _go(const LoginScreen());
+      _go(LoginScreen(api: api, store: store));
+    } catch (_) {
+      if (!mounted) return;
+      _go(LoginScreen(api: api, store: store));
     }
   }
 

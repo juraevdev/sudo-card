@@ -1,50 +1,69 @@
+import logging
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from .config import get_settings
 from .database import Base, SessionLocal, engine
-from .routers import access, auth, cards
+from .routers import access, admin, auth, cards, enroll
 from .schemas import HealthResponse
-from .seed import seed_if_empty
+from .seed import seed_demo
+
+logging.basicConfig(level=logging.INFO)
+logger = logging.getLogger(__name__)
 
 
 def init_db() -> None:
     Base.metadata.create_all(bind=engine)
+    if not get_settings().seed_demo:
+        return
     db = SessionLocal()
     try:
-        seed_if_empty(db)
+        seed_demo(db)
     finally:
         db.close()
 
 
 @asynccontextmanager
-async def lifespan(_: FastAPI):
+async def lifespan(app: FastAPI):
     init_db()
+    try:
+        from .face import FaceEngine
+
+        app.state.face_engine = FaceEngine(get_settings().models_dir)
+        logger.info("Face engine ready")
+    except Exception:
+        logger.exception("Face engine failed to start — enroll endpoints will be unavailable")
+        app.state.face_engine = None
     yield
 
 
-# Ensures tables exist even when lifespan is not entered (some test clients).
-init_db()
+settings = get_settings()
 
 app = FastAPI(
     title="UzNext E-Card Access API",
-    description="IT Park access-control backend. QR codes carry opaque tokens only; gates must call /access/verify.",
-    version="0.1.0",
+    description=(
+        "Multi-organization access control with face enrollment, "
+        "device activation, and short-lived QR tokens."
+    ),
+    version="0.3.0",
     lifespan=lifespan,
 )
 
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
+if settings.cors_origin_list:
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=settings.cors_origin_list,
+        allow_methods=["GET", "POST"],
+        allow_headers=["Authorization", "Content-Type", "X-Scanner-Key", "X-Admin-Key"],
+    )
 
 app.include_router(auth.router)
 app.include_router(cards.router)
 app.include_router(access.router)
+app.include_router(admin.router)
+app.include_router(enroll.router)
 
 
 @app.get("/health", response_model=HealthResponse)

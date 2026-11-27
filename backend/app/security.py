@@ -28,6 +28,7 @@ def verify_password(plain: str, hashed: str) -> bool:
 
 
 def create_access_token(subject: str) -> str:
+    """`subject` is the Person id as a string."""
     settings = get_settings()
     expire = datetime.now(timezone.utc) + timedelta(minutes=settings.access_token_expire_minutes)
     return jwt.encode(
@@ -48,24 +49,66 @@ def decode_access_token(token: str) -> str | None:
 
 
 def new_qr_token() -> str:
-    """URL-safe opaque token for the QR payload (no PII)."""
+    """Long-lived card secret. Never put this alone in a QR."""
     return secrets.token_urlsafe(24)
 
 
-def build_qr_payload(token: str) -> str:
+def build_live_qr_payload(qr_token: str) -> str:
+    """Short-lived signed QR: UZN.<jwt>. Screenshot expires after qr_ttl_seconds."""
     settings = get_settings()
+    expire = datetime.now(timezone.utc) + timedelta(seconds=settings.qr_ttl_seconds)
+    token = jwt.encode(
+        {"tok": qr_token, "exp": expire, "typ": "qr"},
+        settings.secret_key,
+        algorithm=settings.algorithm,
+    )
     return f"{settings.qr_prefix}.{token}"
 
 
 def parse_qr_payload(raw: str) -> str | None:
-    """Extract the opaque token from a scanned QR string."""
+    """Validate a live QR and return the underlying card qr_token."""
     value = raw.strip()
     settings = get_settings()
     prefix = f"{settings.qr_prefix}."
-    if value.startswith(prefix):
-        token = value[len(prefix) :]
-        return token or None
-    # Accept bare token for flexibility during testing.
-    if len(value) >= 16 and " " not in value and "{" not in value:
-        return value
-    return None
+    if not value.startswith(prefix):
+        return None
+    token = value[len(prefix) :]
+    if not token:
+        return None
+    try:
+        payload = jwt.decode(token, settings.secret_key, algorithms=[settings.algorithm])
+    except jwt.PyJWTError:
+        return None
+    if payload.get("typ") != "qr":
+        return None
+    tok = payload.get("tok")
+    return tok if isinstance(tok, str) and tok else None
+
+
+# Backwards-compatible alias used by services during migration of static payloads.
+def build_qr_payload(token: str) -> str:
+    return build_live_qr_payload(token)
+
+
+def hash_api_key(raw: str) -> str:
+    return hashlib.sha256(raw.encode("utf-8")).hexdigest()
+
+
+def new_scanner_key() -> tuple[str, str, str]:
+    """Returns (raw key shown once, display prefix, stored hash)."""
+    prefix = secrets.token_hex(4)
+    raw = f"sk_{prefix}_{secrets.token_urlsafe(32)}"
+    return raw, f"sk_{prefix}", hash_api_key(raw)
+
+
+def new_activation_code() -> tuple[str, str]:
+    """Returns (display code AB12-CD34, sha256 hash)."""
+    alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+    raw = "".join(secrets.choice(alphabet) for _ in range(8))
+    display = f"{raw[:4]}-{raw[4:]}"
+    return display, hash_api_key(display.replace("-", "").upper())
+
+
+def hash_activation_code(code: str) -> str:
+    cleaned = "".join(ch for ch in code.upper() if ch.isalnum())
+    return hash_api_key(cleaned)

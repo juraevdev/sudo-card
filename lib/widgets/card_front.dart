@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../data/student_card.dart';
-import 'card_style.dart';
 import 'brand_logo.dart';
+import 'card_style.dart';
 
 class CardFront extends StatelessWidget {
   const CardFront({super.key, required this.card});
@@ -15,11 +15,15 @@ class CardFront extends StatelessWidget {
       isBack: false,
       children: [
         const Positioned(left: 26, top: 26, child: BrandLogo(size: 28)),
-        const Positioned(right: 26, top: 29, child: _ParkTitle(fontSize: 17)),
-        const Positioned(
+        Positioned(
+          right: 26,
+          top: 29,
+          child: _OrgTitle(name: card.organization, fontSize: 15),
+        ),
+        Positioned(
           left: 28,
           top: 104,
-          child: AccentCaption('STUDENT ACCESS'),
+          child: AccentCaption(card.accessCaption),
         ),
         Positioned(
           left: 28,
@@ -31,28 +35,39 @@ class CardFront extends StatelessWidget {
           left: 256,
           bottom: 30,
           width: 112,
-          child: CardField(label: 'STUDENT ID', value: card.studentId),
+          child: CardField(label: card.idLabel, value: card.studentId),
         ),
       ],
     );
   }
 }
 
-class _ParkTitle extends StatelessWidget {
-  const _ParkTitle({required this.fontSize});
+class _OrgTitle extends StatelessWidget {
+  const _OrgTitle({required this.name, required this.fontSize});
 
+  final String name;
   final double fontSize;
 
   @override
   Widget build(BuildContext context) {
+    final parts = name.trim().split(RegExp(r'\s+'));
+    if (parts.length < 2) {
+      return Text(
+        name,
+        style: TextStyle(
+          color: CardColors.green,
+          fontSize: fontSize,
+          fontWeight: FontWeight.w800,
+        ),
+      );
+    }
+    final head = parts.sublist(0, parts.length - 1).join(' ');
+    final tail = parts.last;
     return Text.rich(
-      const TextSpan(
+      TextSpan(
         children: [
-          TextSpan(text: 'JizPi ', style: TextStyle(color: Colors.white)),
-          TextSpan(
-            text: 'IT PARK',
-            style: TextStyle(color: CardColors.green),
-          ),
+          TextSpan(text: '$head ', style: const TextStyle(color: Colors.white)),
+          TextSpan(text: tail, style: const TextStyle(color: CardColors.green)),
         ],
       ),
       style: TextStyle(

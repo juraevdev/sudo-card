@@ -1,52 +1,36 @@
 # UzNext E-Card Access API
 
-IT Park kirish nazorati uchun FastAPI backend.
-
-QR kod ichida **PII yo‘q** — faqat opaque token (`UZN.<token>`). Turniket/skaner har safar `/access/verify` chaqiradi.
+Ko‘p tashkilotli kirish nazorati: yuz orqali enroll, qurilmaga faollashtirish, aylanuvchi QR.
 
 ## Ishga tushirish
 
 ```bash
 cd backend
 python -m venv .venv
-
-# Windows
 .venv\Scripts\activate
-
-# macOS/Linux
-# source .venv/bin/activate
-
 pip install -r requirements.txt
-copy .env.example .env   # yoki: cp .env.example .env
+copy .env.example .env
 uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
 ```
 
-Docs: http://127.0.0.1:8000/docs
+Docs: http://127.0.0.1:8000/docs  
+Test: `pip install -r requirements-dev.txt && pytest`
 
-## Seed foydalanuvchi
+ONNX yuz modellari `backend/models/` da (yo‘q bo‘lsa birinchi ishga tushirishda yuklanadi).
+
+## Demo (`ENVIRONMENT=dev`)
 
 | Maydon | Qiymat |
 |--------|--------|
-| Student ID | `SA-104237` |
-| Password | `park2026` |
-| Card ID | `UZN-2026-0142` |
+| Login | `SA-104237` / `park2026` |
+| Skaner | `dev-scanner-key` (mode `both`) |
 
-## API
+## API qisqacha
 
-### Talaba ilovasi
+- `POST /auth/login`, `POST /auth/activate` (faollashtirish kodi)
+- `GET /card/me`, `GET /card/me/qr`, `GET /cards/me`
+- `POST /access/verify` + `X-Scanner-Key`
+- `GET /enroll/me`, `POST /enroll/scan`, `POST /enroll/register`
+- `POST /admin/...` + `X-Admin-Key`
 
-- `POST /auth/login` — `{ "studentId", "password" }` → JWT
-- `GET /card/me` — `Authorization: Bearer <jwt>` → karta + `qrPayload`
-
-### Skanner / turniket
-
-- `POST /access/verify`
-  - Header: `X-Scanner-Key: <SCANNER_API_KEY>`
-  - Body: `{ "token": "<QR raw string>", "gate": "main-entrance" }`
-  - Javob: `{ "allowed": true/false, "reason": "ok|expired|revoked|..." }`
-
-## Muhim
-
-- Production’da `SECRET_KEY` va `SCANNER_API_KEY` ni almashtiring.
-- SQLite faqat boshlash uchun; campus uchun PostgreSQL tavsiya etiladi.
-- Karta bekor qilish (`revoked`) keyinroq admin endpoint orqali qo‘shiladi.
+Batafsil: loyiha ildizidagi README va PLAY_STORE.md
